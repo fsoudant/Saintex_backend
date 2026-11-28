@@ -97,6 +97,7 @@ export interface CacheMondial {
   rayon_km: number | null; // null = monde entier
   risques: Record<string, RisqueCache>;
   modulations: Record<string, ModulationCache>;
+  conseils?: Record<string, ConseilCache>; // fiches conseil visées par les recommandations
   geometries: Record<string, GeometrieCache>;
   endemies: EndemieCache[];
 }
@@ -149,9 +150,15 @@ export interface Contrat {
 // Synthèse écrite par le module natif (UserDefaults, clé « saintex_zones_actuelles », lue via
 // @capacitor/preferences) : les risques présents à la position ACTUELLE du téléphone, avec
 // leurs textes tirés du cache. Aucune coordonnée. Reflet de `ZonesAffichees` (CacheModels.swift).
+// Le contour d'une zone est un `GeometrieCache` (cf. plus haut), tel que le cache le transmet.
+export interface ZoneAffichee {
+  nom: string;
+  geometrie?: GeometrieCache; // absent : pas de croquis possible
+}
+
 export interface RisqueAffiche {
   code: string;
-  zones: string[]; // noms des zones concernées
+  zones: (ZoneAffichee | string)[]; // une zone par entrée (anciennes synthèses : juste son nom)
   modulation_fr?: string; // précision saisonnière ou locale, facultative
   modulation_en?: string;
   risque: RisqueCache;
@@ -162,6 +169,29 @@ export interface ZonesAffichees {
   contrat_actif: boolean; // faux : téléphone muet (avant le début / après la fin du contrat)
   risques: RisqueAffiche[]; // vide et contrat actif : aucune zone à risque ici
   conseils?: Record<string, ConseilCache>; // fiches visées par les recommandations ci-dessus
+}
+
+// Mode démonstration (comptes « demo ») : catalogue des zones où « se téléporter », écrit par le module
+// natif (UserDefaults / SharedPreferences, clé « saintex_demo ») — cf. Demo.kt et screens/demo.ts.
+export interface DemoZone {
+  id: number;
+  nom: string;
+  risques: string[]; // libellés des risques actifs dans cette zone
+}
+
+export interface DemoCatalogue {
+  actif: boolean; // faux : compte normal, l'écran de démonstration reste masqué
+  mis_a_jour_le?: string;
+  simulation?: { zone_id: number; nom: string } | null; // zone où la position est simulée, ou null
+  zones?: DemoZone[];
+}
+
+// Commande écrite par la coque web pour le module natif (clé « saintex_demo_commande ») ; `nonce` change à
+// chaque envoi pour que le module voie la modification même si la commande est identique.
+export interface DemoCommande {
+  action: 'simuler' | 'rejouer' | 'reel';
+  zone_id: number | null;
+  nonce: string;
 }
 
 // Fiche conseil partagée entre plusieurs risques (cf. risks.models.Conseil), telle qu'elle est

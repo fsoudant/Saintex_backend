@@ -122,6 +122,15 @@
          à tenir (synthèse écrite par le module natif, cf. screens/zones.ts) -->
     <section id="screen-home" class="screen hidden">
       <h2>Ma situation</h2>
+      <!-- Mode démonstration (comptes « demo » de l'admin, cf. src/screens/demo.ts) : choisir une zone
+           « téléporte » la position du téléphone dedans. Masqué pour un compte normal. -->
+      <details id="demo-section" class="demo hidden">
+        <summary id="demo-resume">Mode démonstration</summary>
+        <input type="search" id="demo-filtre" placeholder="Filtrer les zones…" autocomplete="off" />
+        <div id="demo-liste" class="demo-liste"></div>
+        <button id="btn-demo-rejouer" class="secondary">Rejouer l'alerte d'entrée</button>
+        <button id="btn-demo-reel" class="secondary">Revenir à ma position réelle</button>
+      </details>
       <div id="zones-container">
         <p class="loading">Analyse de votre position…</p>
       </div>
@@ -133,6 +142,18 @@
         <button id="nav-home" class="active">Accueil</button>
         <button id="nav-preferences">Préférences</button>
       </nav>
+    </section>
+
+    <!-- Écran 6 : croquis d'une zone à risque, ouvert depuis le nom de la zone sur l'accueil.
+         Dessin vectoriel tiré du contour du cache (hors connexion) + lien vers l'application de
+         cartes du téléphone (cf. src/carte.ts) -->
+    <section id="screen-zone" class="screen hidden">
+      <button id="btn-zone-retour" class="back">‹ Retour</button>
+      <h2 id="zone-titre"></h2>
+      <p id="zone-risque" class="zone-risque"></p>
+      <div id="zone-carte" class="carte"></div>
+      <p id="zone-note" class="note"></p>
+      <a id="zone-lien-cartes" class="button-link" href="#"></a>
     </section>
 
     <!-- Écran 5 : fiche conseil (cf. risks.models.Conseil) — ouverte depuis un lien d'une

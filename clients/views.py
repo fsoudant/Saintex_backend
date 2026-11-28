@@ -130,7 +130,10 @@ class CacheView(APIView):
       que le téléphone peut retirer de sa file d'attente ;
     - `preferences` : les préférences que le téléphone applique lui-même, puisque
       c'est lui qui affiche les alertes — pour l'instant le délai de rappel d'un
-      séjour prolongé en zone à risque (`reminder_delay`).
+      séjour prolongé en zone à risque (`reminder_delay`) ;
+    - `demo` : vrai pour un compte de démonstration (cf. Utilisateur.demo) : l'appli
+      propose alors de SIMULER sa position. Ses rapports d'alerte sont acquittés mais
+      ni enregistrés ni doublés par un SMS, et sa santé d'appli n'est pas contrôlée.
 
     Le serveur ne reçoit donc plus la position du voyageur (§7, §9).
     """
@@ -155,7 +158,7 @@ class CacheView(APIView):
         utilisateur.save(update_fields=champs)
 
         rapports_recus = enregistrer_rapports(utilisateur, donnees.get("rapports", []), maintenant)
-        if sante is not None:
+        if sante is not None and not utilisateur.demo:
             verifier_protection_appli(utilisateur, maintenant)
 
         cache = cache_mondial_courant()
@@ -172,6 +175,7 @@ class CacheView(APIView):
             "cache": cache,
             "rapports_recus": rapports_recus,
             "preferences": {"reminder_delay": utilisateur.reminder_delay},
+            "demo": utilisateur.demo,
         })
 
 

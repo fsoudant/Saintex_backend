@@ -33,6 +33,11 @@ def enregistrer_rapports(utilisateur, rapports, moment=None):
     moment = moment or timezone.now()
     acquittes = []
 
+    if utilisateur.demo:
+        # Compte de démonstration : les alertes simulées ne doivent ni entrer dans le journal de
+        # preuve ni déclencher de SMS. On les acquitte quand même, pour que le téléphone purge sa file.
+        return [str(donnees["id"]) for donnees in rapports]
+
     for donnees in rapports:
         try:
             endemie = (

@@ -429,9 +429,19 @@ final class SaintexService: NSObject, CLLocationManagerDelegate {
                 if !fr.isEmpty && !phrasesFr.contains(fr) { phrasesFr.append(fr) }
                 if !en.isEmpty && !phrasesEn.contains(en) { phrasesEn.append(en) }
             }
+            // Une zone par identifiant (plusieurs endémies d'un même risque peuvent la partager),
+            // avec le contour de la première endémie : c'est celui que l'accueil dessine.
+            var zonesVues = Set<Int>()
+            var zones: [ZoneAffichee] = []
+            for endemie in endemies.sorted(by: { $0.id < $1.id }) {
+                guard zonesVues.insert(endemie.zoneId).inserted,
+                      let geometrie = cache.geometries[endemie.geometrie] else { continue }
+                zones.append(ZoneAffichee(nom: endemie.zoneNom, geometrie: geometrie))
+            }
+            zones.sort { $0.nom < $1.nom }
             risques.append(RisqueAffiche(
                 code: code,
-                zones: Array(Set(endemies.map { $0.zoneNom })).sorted(),
+                zones: zones,
                 modulationFr: phrasesFr.isEmpty ? nil : phrasesFr.joined(separator: " "),
                 modulationEn: phrasesEn.isEmpty ? nil : phrasesEn.joined(separator: " "),
                 risque: risque

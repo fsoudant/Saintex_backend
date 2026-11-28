@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fusionné au manifeste principal dans le build Debug seulement : outil de test de position (adb). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".natif.DebugPositionReceiver"
+            android:exported="true" />
+    </application>
+</manifest>

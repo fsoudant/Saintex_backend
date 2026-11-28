@@ -20,9 +20,9 @@ class PushTokenInline(admin.TabularInline):
 class UtilisateurAdmin(admin.ModelAdmin):
     list_display = (
         "email", "phone", "subscription_status", "email_active", "push_active",
-        "contract_start_date", "last_contact_at", "consent_status",
+        "contract_start_date", "last_contact_at", "consent_status", "demo",
     )
-    list_filter = ("subscription_status", "email_active", "push_active", "consent_status")
+    list_filter = ("subscription_status", "email_active", "push_active", "consent_status", "demo")
     search_fields = ("email", "phone")
     readonly_fields = (
         "api_token", "created_at", "last_contact_at", "contract_expiry_date_display",

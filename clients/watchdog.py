@@ -93,6 +93,7 @@ def utilisateurs_en_silence(moment=None):
     candidats = Utilisateur.objects.filter(
         last_contact_at__isnull=False,
         last_contact_at__lte=moment - delai_premiere_relance(),
+        demo=False,  # un compte de démonstration (téléphone souvent éteint) n'est jamais relancé
     )
 
     en_silence = []

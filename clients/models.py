@@ -229,6 +229,17 @@ class Utilisateur(models.Model):
         help_text="Horodatage de la dernière déclaration d'état de santé de l'appli par le téléphone.",
     )
 
+    demo = models.BooleanField(
+        default=False,
+        help_text=(
+            "Compte de démonstration (présentations, relecteurs des stores) : l'appli propose alors un écran "
+            "pour SIMULER sa position dans une zone à risque. Ses alertes ne sont ni enregistrées (rapports "
+            "d'alerte) ni doublées par un SMS ; il n'est ni relancé (appli silencieuse) ni averti d'une "
+            "protection dégradée ; et son contrat est ignoré (l'appli est active en permanence). "
+            "À n'activer que sur des comptes sans données personnelles réelles."
+        ),
+    )
+
     consent_status = models.BooleanField(
         default=False, help_text="Consentement RGPD explicite donné au premier lancement"
     )

@@ -1,4 +1,11 @@
-export type ScreenId = 'onboarding' | 'tunnel' | 'verification' | 'home' | 'preferences' | 'conseil';
+export type ScreenId =
+  | 'onboarding'
+  | 'tunnel'
+  | 'verification'
+  | 'home'
+  | 'preferences'
+  | 'conseil'
+  | 'zone';
 
 const SCREEN_ELEMENT_IDS: Record<ScreenId, string> = {
   onboarding: 'screen-onboarding',
@@ -7,11 +14,12 @@ const SCREEN_ELEMENT_IDS: Record<ScreenId, string> = {
   home: 'screen-home',
   preferences: 'screen-preferences',
   conseil: 'screen-conseil',
+  zone: 'screen-zone',
 };
 
-// Volontairement minimaliste : six écrans fixes, pas d'historique de
-// navigation ni de paramètres d'URL (la fiche conseil se rouvre depuis l'accueil et son
-// bouton « Retour » y ramène). La coque UI reste fine (spec §2/§3),
+// Volontairement minimaliste : sept écrans fixes, pas d'historique de
+// navigation ni de paramètres d'URL (la fiche conseil et le croquis d'une zone se rouvrent
+// depuis l'accueil et leur bouton « Retour » y ramène). La coque UI reste fine (spec §2/§3),
 // pas besoin d'un routeur complet pour ça.
 export function showScreen(screen: ScreenId): void {
   for (const [id, elementId] of Object.entries(SCREEN_ELEMENT_IDS) as [ScreenId, string][]) {

@@ -133,11 +133,19 @@ struct CacheMondial: Codable {
 
 // MARK: - Synthèse pour l'écran d'accueil
 
+/// Une zone à risque présente à la position actuelle, avec son contour (tel que le cache le
+/// transmet : simplifié, jamais la position du téléphone) pour que l'accueil en dessine un
+/// croquis et propose d'ouvrir l'application de cartes.
+struct ZoneAffichee: Encodable {
+    let nom: String
+    let geometrie: CacheGeometrie
+}
+
 /// Un risque présent à la position actuelle du téléphone (plusieurs endémies du même risque
 /// n'en font qu'un), tel que l'affiche l'accueil de la coque Capacitor.
 struct RisqueAffiche: Encodable {
     let code: String
-    let zones: [String]
+    let zones: [ZoneAffichee]
     let modulationFr: String?
     let modulationEn: String?
     let risque: CacheRisque

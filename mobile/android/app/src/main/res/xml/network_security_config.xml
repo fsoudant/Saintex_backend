@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Autorités de certification reconnues par l'appli.
+
+  Les Android de version inférieure à 7.1.1 ne connaissent pas ISRG Root X1, la racine de Let's Encrypt
+  (qui signe le certificat du serveur Saintex) : toute connexion HTTPS de l'appli y échoue avec
+  « Trust anchor for certification path not found ». On l'ajoute donc aux autorités du système.
+  Aucune autorité n'est retirée ; sur un téléphone récent, c'est sans effet (elle y figure déjà).
+-->
+<network-security-config>
+    <base-config>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/isrg_root_x1" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

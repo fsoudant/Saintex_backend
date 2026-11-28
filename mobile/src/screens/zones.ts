@@ -1,6 +1,7 @@
 import { Preferences as CapPreferences } from '@capacitor/preferences';
+import { dessinerZone, lienCartes } from '../carte';
 import { showScreen } from '../router';
-import type { ConseilCache, RisqueAffiche, ZonesAffichees } from '../types';
+import type { ConseilCache, RisqueAffiche, ZoneAffichee, ZonesAffichees } from '../types';
 
 // Accueil : les risques présents à la position ACTUELLE du téléphone, avec la conduite à tenir.
 //
@@ -13,6 +14,9 @@ import type { ConseilCache, RisqueAffiche, ZonesAffichees } from '../types';
 // risks/richtext.py) vers une fiche partagée entre plusieurs risques (ex. protection contre les
 // moustiques). Un clic ouvre la fiche, lue elle aussi dans la synthèse (donc dans le cache), sur
 // un écran avec un bouton « Retour ». Un lien vers une fiche absente s'affiche en simple texte.
+//
+// Zones : le nom d'une zone est cliquable et ouvre son croquis (dessin vectoriel tiré du contour
+// du cache, cf. carte.ts) avec un lien vers l'application de cartes du téléphone.
 const ZONES_KEY = 'saintex_zones_actuelles';
 const PREFIXE_CONSEIL = 'conseil:';
 
@@ -26,7 +30,8 @@ const BALISES_INTERDITES = 'script,style,iframe,object,embed,link,meta,form,inpu
 
 let derniereSignature: string | null = null;
 let conseilsCourants: Record<string, ConseilCache> = {};
-let defilementAvantConseil = 0;
+let risquesCourants: RisqueAffiche[] = [];
+let defilementAvantEcran = 0;
 
 function echapper(texte: string): string {
   return texte.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -85,6 +90,12 @@ function majusculeInitiale(texte: string): string {
   return texte ? texte.charAt(0).toUpperCase() + texte.slice(1) : texte;
 }
 
+// Les anciennes synthèses ne contenaient que le nom des zones (chaînes) : on les accepte, sans
+// croquis possible.
+function zonesDe(entree: RisqueAffiche): ZoneAffichee[] {
+  return entree.zones.map((zone) => (typeof zone === 'string' ? { nom: zone } : zone));
+}
+
 function rendreRisque(
   entree: RisqueAffiche,
   fr: boolean,
@@ -100,8 +111,13 @@ function rendreRisque(
   const couleur = risque.couleur && COULEUR_VALIDE.test(risque.couleur) ? risque.couleur : null;
   const style = couleur ? ` style="border-left-color: ${couleur}"` : '';
 
-  const zones = entree.zones.length
-    ? `<p class="risk-zones">${fr ? 'Zone' : 'Area'} : ${echapper(entree.zones.join(', '))}</p>`
+  const zonesListe = zonesDe(entree).map((zone, i) =>
+    zone.geometrie
+      ? `<a href="#" class="zone-link" data-risque="${echapper(entree.code)}" data-zone="${i}">${echapper(zone.nom)}</a>`
+      : echapper(zone.nom),
+  );
+  const zones = zonesListe.length
+    ? `<p class="risk-zones">${fr ? 'Zone' : 'Area'} : ${zonesListe.join(', ')}</p>`
     : '';
   const phrase = majusculeInitiale([alerte, modulation].filter(Boolean).join(' ').trim());
 
@@ -153,6 +169,7 @@ export async function renderZones(): Promise<void> {
 
   const fr = enFrancais();
   conseilsCourants = zones?.conseils ?? {};
+  risquesCourants = zones?.risques ?? [];
 
   if (!zones) {
     conteneur.innerHTML = carte(
@@ -208,14 +225,47 @@ function ouvrirConseil(code: string): void {
     maj.textContent = date ? `${fr ? 'Fiche mise à jour le' : 'Updated on'} ${date}` : '';
   }
 
-  defilementAvantConseil = window.scrollY;
+  defilementAvantEcran = window.scrollY;
   showScreen('conseil');
   window.scrollTo(0, 0);
 }
 
-function fermerConseil(): void {
+// --- Croquis d'une zone ---------------------------------------------------------------------
+
+function ouvrirZone(code: string, index: number): void {
+  const entree = risquesCourants.find((r) => r.code === code);
+  const zone = entree ? zonesDe(entree)[index] : undefined;
+  const titre = document.getElementById('zone-titre');
+  const risque = document.getElementById('zone-risque');
+  const carte = document.getElementById('zone-carte');
+  const note = document.getElementById('zone-note');
+  const lien = document.getElementById('zone-lien-cartes') as HTMLAnchorElement | null;
+  if (!entree || !zone?.geometrie || !titre || !risque || !carte || !note || !lien) return;
+
+  const fr = enFrancais();
+  const couleur =
+    entree.risque.couleur && COULEUR_VALIDE.test(entree.risque.couleur) ? entree.risque.couleur : null;
+  const croquis = dessinerZone(zone.geometrie, couleur);
+  if (!croquis) return;
+
+  titre.textContent = zone.nom;
+  risque.textContent = fr ? entree.risque.libelle_fr : entree.risque.libelle_en;
+  carte.innerHTML = croquis.svg;
+  note.textContent = fr
+    ? "Croquis schématique tiré des données de Saintex, sans fond de carte (disponible hors connexion). Le bouton ci-dessous ouvre l'application de cartes de votre téléphone (connexion nécessaire) et y montre aussi votre position."
+    : 'Schematic sketch from Saintex data, without a base map (available offline). The button below opens your phone\'s maps app (connection required), which also shows your position.';
+  const ouverture = lienCartes(zone.nom, croquis, fr);
+  lien.href = ouverture.href;
+  lien.textContent = ouverture.libelle;
+
+  defilementAvantEcran = window.scrollY;
+  showScreen('zone');
+  window.scrollTo(0, 0);
+}
+
+function fermerEcran(): void {
   showScreen('home');
-  window.scrollTo(0, defilementAvantConseil);
+  window.scrollTo(0, defilementAvantEcran);
 }
 
 function ecranAccueilVisible(): boolean {
@@ -236,14 +286,23 @@ export function initZonesScreen(): void {
     });
   }
 
-  // Un seul écouteur pour tous les liens vers une fiche conseil (le contenu est recréé à chaque
-  // mise à jour de la synthèse).
+  // Un seul écouteur pour tous les liens du contenu (fiches conseil, noms de zones) : le contenu
+  // est recréé à chaque mise à jour de la synthèse.
   document.getElementById('zones-container')?.addEventListener('click', (event) => {
-    const lien = (event.target as Element | null)?.closest('a[data-conseil]');
-    const code = lien?.getAttribute('data-conseil');
-    if (!lien || !code) return;
-    event.preventDefault();
-    ouvrirConseil(code);
+    const cible = event.target as Element | null;
+    const lienConseil = cible?.closest('a[data-conseil]');
+    const code = lienConseil?.getAttribute('data-conseil');
+    if (lienConseil && code) {
+      event.preventDefault();
+      ouvrirConseil(code);
+      return;
+    }
+    const lienZone = cible?.closest('a[data-zone]');
+    if (lienZone) {
+      event.preventDefault();
+      ouvrirZone(lienZone.getAttribute('data-risque') ?? '', Number(lienZone.getAttribute('data-zone')));
+    }
   });
-  document.getElementById('btn-conseil-retour')?.addEventListener('click', fermerConseil);
+  document.getElementById('btn-conseil-retour')?.addEventListener('click', fermerEcran);
+  document.getElementById('btn-zone-retour')?.addEventListener('click', fermerEcran);
 }
