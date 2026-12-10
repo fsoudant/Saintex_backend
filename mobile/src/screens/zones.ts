@@ -1,5 +1,7 @@
 import { Preferences as CapPreferences } from '@capacitor/preferences';
 import { dessinerZone, lienCartes } from '../carte';
+import { afficherCarteWeb, detruireCarteWeb } from '../carteWeb';
+import { interceptePdf } from './pdf';
 import { showScreen } from '../router';
 import type { ConseilCache, RisqueAffiche, ZoneAffichee, ZonesAffichees } from '../types';
 
@@ -125,11 +127,11 @@ function rendreRisque(
   if (!estVide(recommandation)) {
     corps += `<h4>${fr ? 'Conduite à tenir' : 'What to do'}</h4><div class="risk-html">${assainirHtml(recommandation, conseils)}</div>`;
   }
-  if (!estVide(description)) {
-    const contenu = `<div class="risk-html">${assainirHtml(description, conseils)}</div>`;
-    corps += estVide(recommandation)
-      ? contenu
-      : `<details><summary>${fr ? 'En savoir plus' : 'More information'}</summary>${contenu}</details>`;
+  // La description (« nature du risque ») ne s'affiche plus sous un dépliant « En savoir plus » : les
+  // fiches conseil (liens dans la recommandation) la rendent inutile. Elle ne sert plus que de repli quand
+  // un risque n'a aucune recommandation, pour que la fiche ne soit pas vide.
+  if (estVide(recommandation) && !estVide(description)) {
+    corps += `<div class="risk-html">${assainirHtml(description, conseils)}</div>`;
   }
 
   return `
@@ -251,9 +253,6 @@ function ouvrirZone(code: string, index: number): void {
   titre.textContent = zone.nom;
   risque.textContent = fr ? entree.risque.libelle_fr : entree.risque.libelle_en;
   carte.innerHTML = croquis.svg;
-  note.textContent = fr
-    ? "Croquis schématique tiré des données de Saintex, sans fond de carte (disponible hors connexion). Le bouton ci-dessous ouvre l'application de cartes de votre téléphone (connexion nécessaire) et y montre aussi votre position."
-    : 'Schematic sketch from Saintex data, without a base map (available offline). The button below opens your phone\'s maps app (connection required), which also shows your position.';
   const ouverture = lienCartes(zone.nom, croquis, fr);
   lien.href = ouverture.href;
   lien.textContent = ouverture.libelle;
@@ -261,9 +260,35 @@ function ouvrirZone(code: string, index: number): void {
   defilementAvantEcran = window.scrollY;
   showScreen('zone');
   window.scrollTo(0, 0);
+
+  // Carte OpenStreetMap avec le contour par-dessus quand on est en ligne (le conteneur doit être visible :
+  // d'où après `showScreen`) ; sinon, ou si la carte ne peut pas s'afficher, le croquis hors connexion.
+  const carteWeb = document.getElementById('zone-map');
+  let carteAffichee = false;
+  if (carteWeb && navigator.onLine !== false) {
+    try {
+      carteWeb.classList.remove('hidden');
+      afficherCarteWeb(carteWeb, zone.geometrie, couleur);
+      carteAffichee = true;
+    } catch (error) {
+      console.error('Carte indisponible :', error);
+      carteWeb.classList.add('hidden');
+    }
+  } else {
+    carteWeb?.classList.add('hidden');
+  }
+  carte.classList.toggle('hidden', carteAffichee);
+  note.textContent = carteAffichee
+    ? fr
+      ? "Contour de la zone sur une carte OpenStreetMap (connexion nécessaire ; sans connexion, un croquis simplifié s'affiche). Le bouton ci-dessous ouvre l'application de cartes de votre téléphone, qui y montre aussi votre position."
+      : "Outline of the area on an OpenStreetMap map (connection required; offline, a simplified sketch is shown instead). The button below opens your phone's maps app, which also shows your position."
+    : fr
+      ? "Croquis schématique tiré des données de Saintex, sans fond de carte (disponible hors connexion). Le bouton ci-dessous ouvre l'application de cartes de votre téléphone (connexion nécessaire) et y montre aussi votre position."
+      : 'Schematic sketch from Saintex data, without a base map (available offline). The button below opens your phone\'s maps app (connection required), which also shows your position.';
 }
 
 function fermerEcran(): void {
+  detruireCarteWeb();
   showScreen('home');
   window.scrollTo(0, defilementAvantEcran);
 }
@@ -289,6 +314,8 @@ export function initZonesScreen(): void {
   // Un seul écouteur pour tous les liens du contenu (fiches conseil, noms de zones) : le contenu
   // est recréé à chaque mise à jour de la synthèse.
   document.getElementById('zones-container')?.addEventListener('click', (event) => {
+    // Sur Android, un lien vers un PDF s'ouvre dans le lecteur intégré, à la bonne page (cf. pdf.ts).
+    if (interceptePdf(event)) return;
     const cible = event.target as Element | null;
     const lienConseil = cible?.closest('a[data-conseil]');
     const code = lienConseil?.getAttribute('data-conseil');
@@ -304,5 +331,6 @@ export function initZonesScreen(): void {
     }
   });
   document.getElementById('btn-conseil-retour')?.addEventListener('click', fermerEcran);
+  document.getElementById('conseil-contenu')?.addEventListener('click', interceptePdf);
   document.getElementById('btn-zone-retour')?.addEventListener('click', fermerEcran);
 }

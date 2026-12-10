@@ -213,6 +213,46 @@ button.demo-zone.selectionnee {
   color: var(--color-muted);
 }
 
+/* Lecteur PDF intégré (Android, cf. src/screens/pdf.ts) */
+.pdf-titre {
+  font-size: 16px;
+  word-break: break-all;
+}
+
+.pdf-barre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.pdf-barre button {
+  width: auto;
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 18px;
+}
+
+.pdf-barre span {
+  flex: 1;
+  text-align: center;
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+.pdf-zone {
+  overflow: auto;
+  background: var(--color-surface);
+  border-radius: var(--radius);
+  padding: 4px;
+}
+
+.pdf-zone canvas {
+  display: block;
+  margin: 0 auto;
+  background: #fff;
+}
+
 /* Lien d'une recommandation vers une fiche conseil (et non vers un site) */
 .risk-html a.conseil-link {
   color: var(--color-accent);
@@ -231,6 +271,14 @@ button.demo-zone.selectionnee {
 .zone-risque {
   margin: -8px 0 16px;
   font-size: 14px;
+}
+
+/* Carte OpenStreetMap de l'écran d'une zone (Leaflet, cf. src/carteWeb.ts) */
+.zone-map {
+  height: 300px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-bottom: 8px;
 }
 
 .carte {

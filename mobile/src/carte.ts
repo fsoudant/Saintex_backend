@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { recollerAntimeridien } from './antimeridien';
 import type { GeometrieCache } from './types';
 
 // Croquis d'une zone à risque et lien vers l'application de cartes du téléphone.
@@ -27,27 +28,13 @@ export interface Croquis {
 
 // Anneaux (extérieurs et trous) de la géométrie. Une zone à cheval sur l'antiméridien est
 // transmise découpée en deux parties collées à ±180° (cf. risks/cache.py) : pour la dessiner
-// d'un seul tenant, on ramène les longitudes négatives de l'autre côté (+360).
+// d'un seul tenant, on décale de +360 la partie collée à -180° (cf. antimeridien.ts).
 function anneauxRecolles(geometrie: GeometrieCache): Point[][] {
   const anneaux: Point[][] = [];
-  let minLon = Infinity;
-  let maxLon = -Infinity;
-  for (const polygone of geometrie.coordinates) {
+  for (const polygone of recollerAntimeridien(geometrie.coordinates)) {
     for (const anneau of polygone) {
-      const points: Point[] = [];
-      for (const p of anneau) {
-        points.push([p[0], p[1]]);
-        if (p[0] < minLon) minLon = p[0];
-        if (p[0] > maxLon) maxLon = p[0];
-      }
+      const points: Point[] = anneau.map((p) => [p[0], p[1]]);
       if (points.length >= 3) anneaux.push(points);
-    }
-  }
-  if (maxLon - minLon > 180) {
-    for (const anneau of anneaux) {
-      for (const point of anneau) {
-        if (point[0] < 0) point[0] += 360;
-      }
     }
   }
   return anneaux;

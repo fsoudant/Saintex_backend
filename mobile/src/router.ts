@@ -5,7 +5,8 @@ export type ScreenId =
   | 'home'
   | 'preferences'
   | 'conseil'
-  | 'zone';
+  | 'zone'
+  | 'pdf';
 
 const SCREEN_ELEMENT_IDS: Record<ScreenId, string> = {
   onboarding: 'screen-onboarding',
@@ -15,6 +16,7 @@ const SCREEN_ELEMENT_IDS: Record<ScreenId, string> = {
   preferences: 'screen-preferences',
   conseil: 'screen-conseil',
   zone: 'screen-zone',
+  pdf: 'screen-pdf',
 };
 
 // Volontairement minimaliste : sept écrans fixes, pas d'historique de

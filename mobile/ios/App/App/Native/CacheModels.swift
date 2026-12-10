@@ -179,6 +179,51 @@ struct ZonesAffichees: Encodable {
     }
 }
 
+// MARK: - Mode démonstration (comptes « demo », cf. clients.models.Utilisateur.demo)
+
+/// Une zone proposée en démonstration (nom et libellés des risques actifs), pour la liste de l'écran.
+struct ZoneDemoAffichee: Encodable {
+    let id: Int
+    let nom: String
+    let risques: [String]
+}
+
+/// Zone où la position est actuellement simulée.
+struct SimulationDemoAffichee: Encodable {
+    let zoneId: Int
+    let nom: String
+
+    enum CodingKeys: String, CodingKey {
+        case zoneId = "zone_id"
+        case nom
+    }
+}
+
+/// Catalogue écrit par le module natif (clé JS « saintex_demo ») pour l'écran de démonstration de
+/// la coque web (src/screens/demo.ts). `actif` faux : compte normal, l'écran reste masqué.
+struct CatalogueDemo: Encodable {
+    let actif: Bool
+    let misAJourLe: String?
+    let simulation: SimulationDemoAffichee?
+    let zones: [ZoneDemoAffichee]?
+
+    enum CodingKeys: String, CodingKey {
+        case actif
+        case misAJourLe = "mis_a_jour_le"
+        case simulation
+        case zones
+    }
+}
+
+/// Simulation en cours, mémorisée pour survivre à un redémarrage de l'appli : zone choisie et point
+/// FICTIF placé dedans (jamais la position du voyageur).
+struct SimulationDemo: Codable {
+    let zoneId: Int
+    let nom: String
+    let lon: Double
+    let lat: Double
+}
+
 // MARK: - Contact avec le serveur
 
 struct ContratInfo: Codable {
@@ -262,11 +307,14 @@ struct ContactResponse: Decodable {
     let cache: CacheReponse
     let rapportsRecus: [String]
     let preferences: PreferencesTelephone?
+    /// Compte de démonstration : l'appli propose de simuler sa position (absent : faux).
+    let demo: Bool?
 
     enum CodingKeys: String, CodingKey {
         case contrat
         case cache
         case rapportsRecus = "rapports_recus"
         case preferences
+        case demo
     }
 }

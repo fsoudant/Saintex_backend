@@ -98,6 +98,35 @@ final class Detecteur {
             return false
         }
 
+        /// Un point QUI EST dans la zone (jamais dans un trou ni hors du contour), pour y
+        /// « téléporter » la position en démonstration. Essaie, du plus grand polygone au plus petit :
+        /// la moyenne des sommets (centrée quand le contour est convexe), puis le centre de
+        /// triangles de sommets consécutifs (tout polygone simple en a au moins un à l'intérieur).
+        func pointInterieur() -> (x: Double, y: Double)? {
+            let parTaille = polygones.sorted { Geometrie.emprise($0) > Geometrie.emprise($1) }
+            for anneaux in parTaille {
+                guard let exterieur = anneaux.first, !exterieur.isEmpty else { continue }
+                let n = exterieur.count
+                let mx = exterieur.reduce(0.0) { $0 + $1.x } / Double(n)
+                let my = exterieur.reduce(0.0) { $0 + $1.y } / Double(n)
+                if couvre(x: mx, y: my) { return (mx, my) }
+                for i in 0..<n {
+                    let j = (i + 1) % n, k = (i + 2) % n
+                    let x = (exterieur[i].x + exterieur[j].x + exterieur[k].x) / 3
+                    let y = (exterieur[i].y + exterieur[j].y + exterieur[k].y) / 3
+                    if couvre(x: x, y: y) { return (x, y) }
+                }
+            }
+            return nil
+        }
+
+        /// Surface du rectangle englobant de l'anneau extérieur (sert à trier les polygones).
+        private static func emprise(_ anneaux: [[Point]]) -> Double {
+            guard let exterieur = anneaux.first, !exterieur.isEmpty else { return 0 }
+            let xs = exterieur.map { $0.x }, ys = exterieur.map { $0.y }
+            return ((xs.max() ?? 0) - (xs.min() ?? 0)) * ((ys.max() ?? 0) - (ys.min() ?? 0))
+        }
+
         private static func polygoneCouvre(_ anneaux: [[Point]], x: Double, y: Double) -> Bool {
             // Sur le bord (extérieur ou d'un trou) : couvert, comme `covers`.
             for anneau in anneaux where surLeBord(anneau, x: x, y: y) {
@@ -155,6 +184,7 @@ final class Detecteur {
     }
 
     private let entrees: [Entree]
+    private let geometries: [String: Geometrie]
 
     private static let calendrierUTC: Calendar = {
         var calendrier = Calendar(identifier: .gregorian)
@@ -175,6 +205,7 @@ final class Detecteur {
         // Une date illisible est traitée comme « sans limite » : mieux vaut une
         // alerte de trop qu'une alerte manquée (ne doit pas arriver : le
         // serveur produit des dates ISO 8601).
+        self.geometries = geometries
         self.entrees = cache.endemies.map { e in
             let saison = e.modulation.flatMap { cache.modulations[$0]?.saison }
             return Entree(
@@ -200,6 +231,18 @@ final class Detecteur {
             actives.append(entree.id)
         }
         return actives.sorted()
+    }
+
+    /// Un point (longitude, latitude) situé DANS la géométrie `cleGeometrie` du cache, ou nil
+    /// si elle est inconnue ou vide. Sert au mode démonstration à placer la position simulée
+    /// dans une zone.
+    func pointInterieur(cleGeometrie: String) -> (x: Double, y: Double)? {
+        return geometries[cleGeometrie]?.pointInterieur()
+    }
+
+    /// La géométrie `cleGeometrie` couvre-t-elle (`lon`, `lat`) ? (bord compris ; trous exclus)
+    func geometrieCouvre(cleGeometrie: String, lon: Double, lat: Double) -> Bool {
+        return geometries[cleGeometrie]?.couvre(x: lon, y: lat) ?? false
     }
 
     private static func enSaison(_ saison: CacheSaison, mois: Int) -> Bool {

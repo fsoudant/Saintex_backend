@@ -28,6 +28,12 @@ final class SaintexService: NSObject, CLLocationManagerDelegate {
     private var contactEnCours = false
     private var contactSupplementaireDemande = false
     private var dernierJetonConnu: String?
+    /// Dernière commande de démonstration vue (mode démo) : évite de rejouer une ancienne commande.
+    private var derniereCommandeDemo: String?
+    /// Vrai tant qu'une position est SIMULÉE (mode démonstration) : les vraies positions sont alors
+    /// ignorées, sinon elles écraseraient la position simulée quelques instants plus tard.
+    private var simulationEnCours = false
+    private var catalogueCourant: (cle: String, zones: [ZoneDemo])?
     #if DEBUG
     /// Dernière position vue, EN MÉMOIRE seulement (jamais écrite sur disque, cf. spec §7).
     private var dernierePositionVue: (latitude: Double, longitude: Double, date: Date)?
@@ -58,7 +64,8 @@ final class SaintexService: NSObject, CLLocationManagerDelegate {
     func demarrer() {
         store.journal("— Démarrage du module natif (état appli : \(etatApplication()))")
         dernierJetonConnu = store.apiToken
-
+        derniereCommandeDemo = store.commandeDemo  // une ancienne commande n'est pas rejouée au lancement
+        simulationEnCours = store.demo && store.demoSimulation != nil
         #if DEBUG
         DetectionSelfTest.executer()
         SejoursSelfTest.executer()
@@ -86,13 +93,17 @@ final class SaintexService: NSObject, CLLocationManagerDelegate {
 
         NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: nil, queue: .main
-        ) { [weak self] _ in self?.jetonPeutAvoirChange() }
+        ) { [weak self] _ in
+            self?.jetonPeutAvoirChange()
+            self?.commandeDemoPeutAvoirChange()
+        }
 
         // Détection immédiate avec le cache déjà détenu (fonctionne hors ligne),
         // puis contact si le cycle est échu.
-        if let derniere = gestionnaire.location {
+        if let derniere = positionCourante() {
             evaluerSiRecente(derniere, origine: "démarrage")
         }
+        publierDemo()
         #if DEBUG
         // PROTOTYPE : en développement, contact forcé à chaque lancement pour récupérer le
         // cache à jour (sinon le cycle de 6 h retarde une zone de test fraîchement créée).
@@ -167,6 +178,8 @@ final class SaintexService: NSObject, CLLocationManagerDelegate {
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let position = locations.last else { return }
+        // Position simulée (démonstration) : seule elle compte, la vraie est ignorée.
+        if simulationEnCours { return }
         #if DEBUG
         // Le suivi continu (Debug) redonne la même position simulée environ chaque seconde, ce qui
         // noie le journal (qui se tronque au-delà de 256 Ko) : une position identique à la
@@ -253,7 +266,7 @@ final class SaintexService: NSObject, CLLocationManagerDelegate {
 
         // Dernière position connue (mise à jour par le service de changement
         // significatif) ; on en demande aussi une fraîche, sans l'attendre.
-        if let derniere = gestionnaire.location {
+        if let derniere = positionCourante() {
             evaluerSiRecente(derniere, origine: "BGAppRefresh")
         } else {
             store.journal("Aucune position connue")
@@ -265,6 +278,8 @@ final class SaintexService: NSObject, CLLocationManagerDelegate {
     // MARK: - Détection et alerte
 
     private func contratActif(_ maintenant: Date) -> Bool {
+        // Un compte de démonstration est actif en permanence (contrat ignoré).
+        if store.demo { return true }
         #if DEBUG
         // PROTOTYPE : en build de développement, le contrat est ignoré pour
         // pouvoir tester sans date de début. Le build de production applique
@@ -464,6 +479,158 @@ final class SaintexService: NSObject, CLLocationManagerDelegate {
         ))
     }
 
+    // MARK: - Mode démonstration (cf. CacheModels.swift et src/screens/demo.ts)
+    //
+    // Pour les comptes « demo » de l'admin : l'appli liste les zones du cache et « téléporte » la
+    // position dans celle qu'on choisit, pour présenter tout le parcours sans voyager. Dialogue avec la
+    // coque web par UserDefaults : le module écrit le catalogue (`saintex_demo`), la coque écrit une
+    // commande (`saintex_demo_commande` : simuler / rejouer / reel). Côté serveur, les alertes
+    // simulées sont acquittées sans être enregistrées ni doublées par un SMS.
+
+    /// Une zone proposée en démonstration, avec un point qui est DANS la zone.
+    private struct ZoneDemo {
+        let id: Int
+        let nom: String
+        let risques: [String]
+        let lon: Double
+        let lat: Double
+    }
+
+    /// Position à utiliser pour la détection : la position simulée si la démonstration en a placé
+    /// une, sinon la dernière position connue du système.
+    private func positionCourante() -> CLLocation? {
+        if store.demo, let simulation = store.demoSimulation {
+            return positionSimulee(lon: simulation.lon, lat: simulation.lat)
+        }
+        return gestionnaire.location
+    }
+
+    private func positionSimulee(lon: Double, lat: Double) -> CLLocation {
+        // Horodatage = maintenant : une position simulée ne « vieillit » pas (sinon, après 30 minutes,
+        // elle serait ignorée comme trop ancienne).
+        return CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon),
+            altitude: 0, horizontalAccuracy: 5, verticalAccuracy: -1, timestamp: Date()
+        )
+    }
+
+    /// Détecteur du cache courant, reconstruit quand la version du cache change.
+    private func detecteurPour(_ cache: CacheMondial) -> Detecteur {
+        if let courant = detecteur, courant.version == cache.version { return courant }
+        let nouveau = Detecteur(cache: cache)
+        detecteur = nouveau
+        return nouveau
+    }
+
+    /// Zones du cache où l'on peut « se rendre » aujourd'hui : celles dont au moins une endémie est
+    /// active (dates de validité, saison) à un point intérieur de leur contour. Triées par nom.
+    private func catalogueDemo(cache: CacheMondial, maintenant: Date) -> [ZoneDemo] {
+        let cle = "\(cache.version)|\(enFrancais)|\(DatesISO.texte(maintenant).prefix(10))"
+        if let courant = catalogueCourant, courant.cle == cle { return courant.zones }
+
+        let detecteur = detecteurPour(cache)
+        let parId = Dictionary(uniqueKeysWithValues: cache.endemies.map { ($0.id, $0) })
+        var zones: [ZoneDemo] = []
+        for (zoneId, endemies) in Dictionary(grouping: cache.endemies, by: { $0.zoneId }) {
+            let ordonnees = endemies.sorted { $0.id < $1.id }
+            // Plusieurs géométries pour une même zone si certaines endémies en excluent une partie : on
+            // prend la première dont un point intérieur active bien une endémie de CETTE zone.
+            var geometriesVues = Set<String>()
+            for endemie in ordonnees where geometriesVues.insert(endemie.geometrie).inserted {
+                guard let point = detecteur.pointInterieur(cleGeometrie: endemie.geometrie) else { continue }
+                let actives = detecteur.endemiesActives(lon: point.x, lat: point.y, instant: maintenant)
+                guard actives.contains(where: { parId[$0]?.zoneId == zoneId }) else { continue }
+                let codes = Set(actives.compactMap { parId[$0]?.risque })
+                let libelles = codes.compactMap { cache.risques[$0] }
+                    .map { enFrancais ? $0.libelleFr : $0.libelleEn }
+                    .sorted()
+                zones.append(ZoneDemo(id: zoneId, nom: ordonnees[0].zoneNom, risques: libelles, lon: point.x, lat: point.y))
+                break
+            }
+        }
+        zones.sort { $0.nom.lowercased() < $1.nom.lowercased() }
+        catalogueCourant = (cle, zones)
+        return zones
+    }
+
+    /// Écrit le catalogue pour la coque web (ou « inactif » si ce n'est pas un compte de démonstration).
+    private func publierDemo() {
+        guard store.demo, let cache = store.cache else {
+            store.publierDemo(CatalogueDemo(actif: false, misAJourLe: nil, simulation: nil, zones: nil))
+            return
+        }
+        let maintenant = Date()
+        let simulation = store.demoSimulation.map { SimulationDemoAffichee(zoneId: $0.zoneId, nom: $0.nom) }
+        let zones = catalogueDemo(cache: cache, maintenant: maintenant)
+            .map { ZoneDemoAffichee(id: $0.id, nom: $0.nom, risques: $0.risques) }
+        store.publierDemo(CatalogueDemo(
+            actif: true, misAJourLe: DatesISO.texte(maintenant), simulation: simulation, zones: zones
+        ))
+    }
+
+    /// Commande écrite par l'écran de démonstration de la coque web : simuler (`zone_id`), rejouer
+    /// l'alerte ou revenir à la position réelle. Ignorée si le compte n'est pas de démonstration.
+    private func commandeDemoPeutAvoirChange() {
+        guard let texte = store.commandeDemo, texte != derniereCommandeDemo else { return }
+        derniereCommandeDemo = texte
+        guard store.demo else {
+            store.journal("Commande de démonstration ignorée : ce compte n'est pas un compte de démonstration")
+            return
+        }
+        guard let data = texte.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let action = json["action"] as? String else { return }
+        switch action {
+        case "simuler":
+            if let zoneId = json["zone_id"] as? Int { simulerZoneDemo(zoneId) }
+        case "rejouer":
+            rejouerDemo()
+        case "reel":
+            retourPositionReelle()
+        default:
+            break
+        }
+    }
+
+    private func simulerZoneDemo(_ zoneId: Int) {
+        guard let cache = store.cache else {
+            store.journal("Démo : pas encore de cache")
+            return
+        }
+        guard let zone = catalogueDemo(cache: cache, maintenant: Date()).first(where: { $0.id == zoneId }) else {
+            store.journal("Démo : zone inconnue (\(zoneId))")
+            return
+        }
+        store.demoSimulation = SimulationDemo(zoneId: zone.id, nom: zone.nom, lon: zone.lon, lat: zone.lat)
+        simulationEnCours = true
+        store.journal("Démo : position simulée dans la zone « \(zone.nom) »")
+        evaluer(positionSimulee(lon: zone.lon, lat: zone.lat), origine: "position simulée")
+        publierDemo()
+        // Remonter tout de suite le rapport de l'alerte (acquitté sans être enregistré : compte de démo).
+        contacterSiNecessaire(motif: "démonstration")
+    }
+
+    /// Refait l'alerte d'entrée de la zone simulée (les séjours sont remis à zéro) sans changer de zone.
+    private func rejouerDemo() {
+        guard let simulation = store.demoSimulation else {
+            store.journal("Démo : aucune zone simulée à rejouer")
+            return
+        }
+        store.etatsZones = [:]
+        store.journal("Démo : alerte rejouée (zone « \(simulation.nom) »)")
+        evaluer(positionSimulee(lon: simulation.lon, lat: simulation.lat), origine: "position simulée")
+        contacterSiNecessaire(motif: "démonstration")
+    }
+
+    private func retourPositionReelle() {
+        store.demoSimulation = nil
+        simulationEnCours = false
+        store.etatsZones = [:]
+        publierDemo()
+        store.journal("Démo : retour à la position réelle")
+        actualiserPosition()
+    }
+
     // MARK: - Rappels programmés
 
     private static let prefixeRappel = "saintex.rappel."
@@ -648,6 +815,12 @@ final class SaintexService: NSObject, CLLocationManagerDelegate {
     private func appliquer(_ reponse: ContactResponse) {
         store.dernierContact = Date()
         store.contrat = reponse.contrat
+        store.demo = reponse.demo ?? false
+        if !store.demo, store.demoSimulation != nil {
+            // Le compte n'est plus de démonstration : fin de toute simulation.
+            store.demoSimulation = nil
+            simulationEnCours = false
+        }
         store.retirerRapports(ids: reponse.rapportsRecus)
         if let preferences = reponse.preferences, let delai = DelaiRappel(rawValue: preferences.reminderDelay) {
             store.delaiRappel = delai
@@ -663,9 +836,10 @@ final class SaintexService: NSObject, CLLocationManagerDelegate {
         }
         resume += ", \(reponse.rapportsRecus.count) rapport(s) acquitté(s), \(store.rapportsEnAttente.count) en attente"
         store.journal(resume)
+        publierDemo()
 
-        // Le cache a pu changer : réévaluer avec la dernière position connue.
-        if let derniere = gestionnaire.location {
+        // Le cache a pu changer : réévaluer avec la dernière position connue (ou simulée).
+        if let derniere = positionCourante() {
             evaluerSiRecente(derniere, origine: "après contact")
         }
     }

@@ -12,6 +12,7 @@ logs/watchdog.log
 logs/watchdog-error.log
 mobile/www/dev/
 saintex-spec-technique.md
+graphify-out/
 
 restore_list_business.txt
 restore_list_clients.txt

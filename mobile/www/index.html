@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Saintex</title>
   <link rel="stylesheet" href="styles.css" />
+  <!-- Feuille de style de Leaflet (carte de l'écran d'une zone), générée par `npm run build` -->
+  <link rel="stylesheet" href="dist/main.css" />
 </head>
 <body>
   <div id="app">
@@ -144,6 +146,23 @@
       </nav>
     </section>
 
+    <!-- Écran 7 : lecteur PDF intégré (Android seulement, cf. src/screens/pdf.ts) : les liens des
+         recommandations vers une source en PDF s'ouvrent ici, à la bonne page -->
+    <section id="screen-pdf" class="screen hidden">
+      <button id="btn-pdf-retour" class="back">‹ Retour</button>
+      <h2 id="pdf-titre" class="pdf-titre"></h2>
+      <p id="pdf-etat" class="note"></p>
+      <div id="pdf-barre" class="pdf-barre hidden">
+        <button id="btn-pdf-prec" class="secondary" aria-label="Page précédente">‹</button>
+        <span id="pdf-pages"></span>
+        <button id="btn-pdf-suiv" class="secondary" aria-label="Page suivante">›</button>
+        <button id="btn-pdf-moins" class="secondary" aria-label="Zoom arrière">−</button>
+        <button id="btn-pdf-plus" class="secondary" aria-label="Zoom avant">+</button>
+      </div>
+      <div id="pdf-zone" class="pdf-zone hidden"><canvas id="pdf-canvas"></canvas></div>
+      <p class="note"><a id="pdf-externe" href="#">Ouvrir dans le navigateur</a></p>
+    </section>
+
     <!-- Écran 6 : croquis d'une zone à risque, ouvert depuis le nom de la zone sur l'accueil.
          Dessin vectoriel tiré du contour du cache (hors connexion) + lien vers l'application de
          cartes du téléphone (cf. src/carte.ts) -->
@@ -151,6 +170,9 @@
       <button id="btn-zone-retour" class="back">‹ Retour</button>
       <h2 id="zone-titre"></h2>
       <p id="zone-risque" class="zone-risque"></p>
+      <!-- Carte OpenStreetMap avec le contour de la zone (src/carteWeb.ts), en ligne ; sinon le croquis
+           vectoriel hors connexion ci-dessous (src/carte.ts) -->
+      <div id="zone-map" class="zone-map hidden"></div>
       <div id="zone-carte" class="carte"></div>
       <p id="zone-note" class="note"></p>
       <a id="zone-lien-cartes" class="button-link" href="#"></a>

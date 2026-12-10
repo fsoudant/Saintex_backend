@@ -7,6 +7,7 @@ import { initHomeScreen, renderBalanceCard } from './screens/home';
 import { initPreferencesScreen, loadPreferencesIntoForm } from './screens/preferences';
 import { initZonesScreen, renderZones } from './screens/zones';
 import { initDemoScreen, renderDemo } from './screens/demo';
+import { initPdfScreen } from './screens/pdf';
 
 // Point d'entrée de la coque Capacitor. Ne fait QUE de l'UI : le vrai
 // travail (polling GPS 6h, démarrage au boot, notification locale hors
@@ -20,6 +21,7 @@ async function bootstrap(): Promise<void> {
   initPreferencesScreen();
   initZonesScreen();
   initDemoScreen();
+  initPdfScreen();
 
   const alreadyOnboarded = await isOnboardingDone();
   if (alreadyOnboarded) {

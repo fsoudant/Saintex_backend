@@ -51,6 +51,9 @@ object SaintexService {
     private const val INTERVALLE_CONTACT_MS = 6L * 3_600_000
     private const val MARGE_CONTACT_MS = 15L * 60_000
 
+    /** Ouverture de l'appli : contact (forcé) si le dernier date de plus que cela. */
+    private const val OUVERTURE_CONTACT_MS = 5L * 60_000
+
     /**
      * Au-delà, une position n'est plus considérée comme « où je suis » : une vieille position
      * donnerait une fausse alerte pour un lieu quitté depuis.
@@ -147,6 +150,14 @@ object SaintexService {
             // récupérer le cache à jour (sinon le cycle de 6 h retarde une zone de test fraîchement créée).
             synchronized(verrou) { store(ctx).etatsZones = emptyMap() }
             store(ctx).journal("DEBUG : séjours remis à zéro (ouverture de l'appli)")
+            contacterSiNecessaire(ctx, "ouverture de l'appli", force = true)
+        }
+        // À chaque ouverture de l'appli, un contact si le dernier date de plus de 5 minutes : un changement fait
+        // côté serveur (compte passé en démonstration, contrat modifié, nouvelle zone ou recommandation) est
+        // pris en compte tout de suite, sans attendre le cycle de 6 h. Sans cela, un compte passé en mode
+        // démo dans l'admin ne le saurait que plusieurs heures plus tard.
+        val dernierContact = store(ctx).dernierContactMs
+        if (dernierContact == null || System.currentTimeMillis() - dernierContact > OUVERTURE_CONTACT_MS) {
             contacterSiNecessaire(ctx, "ouverture de l'appli", force = true)
         }
         demarrerSurveillance(ctx)

@@ -1,13 +1,16 @@
 PODS:
-  - Capacitor (6.2.2):
+  - Capacitor (6.2.4):
     - CapacitorCordova
-  - CapacitorCordova (6.2.2)
+  - CapacitorCordova (6.2.4)
+  - CapacitorFilesystem (6.0.4):
+    - Capacitor
   - CapacitorPreferences (6.0.4):
     - Capacitor
 
 DEPENDENCIES:
   - "Capacitor (from `../../node_modules/@capacitor/ios`)"
   - "CapacitorCordova (from `../../node_modules/@capacitor/ios`)"
+  - "CapacitorFilesystem (from `../../node_modules/@capacitor/filesystem`)"
   - "CapacitorPreferences (from `../../node_modules/@capacitor/preferences`)"
 
 EXTERNAL SOURCES:
@@ -15,14 +18,17 @@ EXTERNAL SOURCES:
     :path: "../../node_modules/@capacitor/ios"
   CapacitorCordova:
     :path: "../../node_modules/@capacitor/ios"
+  CapacitorFilesystem:
+    :path: "../../node_modules/@capacitor/filesystem"
   CapacitorPreferences:
     :path: "../../node_modules/@capacitor/preferences"
 
 SPEC CHECKSUMS:
-  Capacitor: 6591a78b923b7e6dde28506ffeea820356e68013
-  CapacitorCordova: c2c76283b5c00cf6073bab0b1311e3b10bd17254
+  Capacitor: af4262de4106215f1d4c27c544be1ebf2a5c7a33
+  CapacitorCordova: 48049ee2e9e4c5ddc0f68d59ea1b47f9aeff9c0e
+  CapacitorFilesystem: 5b9aec35c0212bd0064e26d278c93e925864f212
   CapacitorPreferences: 5848e0691b36b4bb4acc98e481ab56d451578d30
 
-PODFILE CHECKSUM: 70258346cd37d255d7c6428aa4bad14a11970d7b
+PODFILE CHECKSUM: 2469aa53bd180c609195d3b8adfb79626f464804
 
 COCOAPODS: 1.17.0

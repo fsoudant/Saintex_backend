@@ -30,6 +30,13 @@ final class SaintexStore {
         // Synthèse des risques à la position actuelle, lue par l'accueil de la coque Capacitor
         // (même préfixe que le jeton ; clé JS : "saintex_zones_actuelles").
         static let zonesAffichees = "CapacitorStorage.saintex_zones_actuelles"
+        // Mode démonstration : catalogue écrit pour la coque web, commande écrite par elle (clés JS
+        // « saintex_demo » et « saintex_demo_commande »), et mémorisation locale du drapeau et de la
+        // simulation en cours.
+        static let catalogueDemo = "CapacitorStorage.saintex_demo"
+        static let commandeDemo = "CapacitorStorage.saintex_demo_commande"
+        static let demo = "saintex.native.demo"
+        static let demoSimulation = "saintex.native.demoSimulation"
     }
 
     private init() {
@@ -125,6 +132,42 @@ final class SaintexStore {
         guard let data = try? JSONEncoder().encode(zones),
               let texte = String(data: data, encoding: .utf8) else { return }
         defaults.set(texte, forKey: Cle.zonesAffichees)
+    }
+
+    // MARK: - Mode démonstration (cf. CacheModels.swift et src/screens/demo.ts)
+
+    /// Compte de démonstration, selon le dernier contact avec le serveur.
+    var demo: Bool {
+        get { defaults.bool(forKey: Cle.demo) }
+        set { defaults.set(newValue, forKey: Cle.demo) }
+    }
+
+    /// Zone dans laquelle la position est actuellement SIMULÉE (point fictif choisi par la
+    /// démonstration), ou nil.
+    var demoSimulation: SimulationDemo? {
+        get {
+            guard let data = defaults.data(forKey: Cle.demoSimulation) else { return nil }
+            return try? JSONDecoder().decode(SimulationDemo.self, from: data)
+        }
+        set {
+            if let valeur = newValue {
+                defaults.set(try? JSONEncoder().encode(valeur), forKey: Cle.demoSimulation)
+            } else {
+                defaults.removeObject(forKey: Cle.demoSimulation)
+            }
+        }
+    }
+
+    /// Écrit le catalogue des zones de démonstration pour la coque web.
+    func publierDemo(_ catalogue: CatalogueDemo) {
+        guard let data = try? JSONEncoder().encode(catalogue),
+              let texte = String(data: data, encoding: .utf8) else { return }
+        defaults.set(texte, forKey: Cle.catalogueDemo)
+    }
+
+    /// Dernière commande de démonstration écrite par la coque web, ou nil.
+    var commandeDemo: String? {
+        return defaults.string(forKey: Cle.commandeDemo)
     }
 
     // MARK: - Rapports d'alerte en attente de remontée
