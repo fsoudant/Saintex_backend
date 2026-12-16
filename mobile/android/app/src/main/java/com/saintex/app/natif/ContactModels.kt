@@ -54,6 +54,8 @@ class ContactResponse(
     val reminderDelay: String?,
     /** Compte de démonstration : l'appli propose de simuler sa position (cf. Demo.kt). */
     val demo: Boolean,
+    /** Vrai si le serveur n'a pas envoyé la clé `demo` (serveur plus ancien) : sert au journal de diagnostic. */
+    val demoAbsent: Boolean = false,
 ) {
     companion object {
         fun depuisTexte(texte: String): ContactResponse {
@@ -74,6 +76,7 @@ class ContactResponse(
                 rapportsRecus = recus,
                 reminderDelay = json.optJSONObject("preferences")?.chaineOuNull("reminder_delay"),
                 demo = json.optBoolean("demo", false),
+                demoAbsent = !json.has("demo"),
             )
         }
     }

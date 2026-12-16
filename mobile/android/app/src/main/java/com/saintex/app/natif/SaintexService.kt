@@ -121,7 +121,7 @@ object SaintexService {
             demarre = true
         }
         val store = store(ctx)
-        store.journal("— Démarrage du module natif")
+        store.journal("— Démarrage du module natif (démo mémorisée : ${if (store.demo) "oui" else "non"})")
         NotificationsSaintex.creerCanal(ctx)
         if (BuildConfig.DEBUG) lireDelaiDebug(ctx)
         ecouterLeJeton(ctx)
@@ -750,6 +750,14 @@ object SaintexService {
             is CacheReponse.Inchange -> resume += " : cache inchangé v${cache.version}"
         }
         resume += ", ${reponse.rapportsRecus.size} rapport(s) acquitté(s), ${store.rapportsEnAttente.size} en attente"
+        // État du mode démonstration tel que renvoyé par le serveur (« absent » = clé non envoyée, par exemple
+        // par un serveur plus ancien) : permet de diagnostiquer sans requête SQL.
+        val etatDemo = when {
+            reponse.demoAbsent -> "absent de la réponse"
+            reponse.demo -> "oui"
+            else -> "non"
+        }
+        resume += ", démo : $etatDemo"
         store.journal(resume)
         publierDemo(ctx)
     }

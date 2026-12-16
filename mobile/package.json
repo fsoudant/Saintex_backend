@@ -6,6 +6,7 @@
   "scripts": {
     "build": "esbuild src/main.ts --bundle --format=esm --target=es2020 --loader:.png=dataurl --outfile=www/dist/main.js && mkdir -p www/dist/pdfjs && cp node_modules/pdfjs-dist/build/pdf.min.js node_modules/pdfjs-dist/build/pdf.worker.min.js www/dist/pdfjs/",
     "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
     "sync": "rm -rf www/dev && npm run build && npx cap sync",
     "sync:dev": "npm run build && mkdir -p www/dev && cp ../tests_partages/detection_cache.json www/dev/ && npx cap sync",
     "open:ios": "npx cap open ios",
