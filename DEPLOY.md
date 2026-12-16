@@ -175,6 +175,113 @@ tail -20 logs/watchdog.log logs/watchdog-error.log
    Après modification du `.plist` : `sudo launchctl bootout system/com.saintex.watchdog`
    puis de nouveau la commande `bootstrap`.
 
+## Certificat Let's Encrypt — fonctionnement et dépannage
+
+**Comment ça marche sur ce Mac**
+
+- Certbot est installé dans un environnement Python dédié : `/Users/francois/certbot-env`
+  (exécutable : `/Users/francois/certbot-env/bin/certbot`). Il ne dépend pas du `.venv` du projet.
+- Validation par `webroot` : le dossier est `/Library/WebServer/Documents`
+  (clé `webroot_path` de `/etc/letsencrypt/renewal/saintex.myddns.me.conf` ; la virgule
+  finale de cette ligne est normale, Certbot l'écrit comme une liste).
+- Le LaunchDaemon `com.saintex.certbot-renew` lance `certbot renew --quiet` à 3 h 17 et 15 h 17,
+  avec `--deploy-hook "launchctl kickstart -k system/com.saintex.apache"`.
+- Journaux : `/var/log/certbot-renew.log` (avec `--quiet`, il reste **vide** quand tout va bien :
+  tout ce qui s'y écrit est une erreur) et `/var/log/letsencrypt/letsencrypt.log` (détail de Certbot).
+
+**Règle Apache indispensable**
+
+Dans `/private/etc/apache2/extra/httpd-vhosts.conf`, le `VirtualHost *:443` doit contenir
+`ProxyPass /.well-known/acme-challenge/ !` **avant** `ProxyPass / http://127.0.0.1:8000/`.
+Sans elle, Let's Encrypt suit la redirection HTTP → HTTPS, tombe sur Gunicorn et reçoit un 404 :
+le renouvellement échoue (« Invalid response ... 404 », `Server: gunicorn`). Apache applique la
+première règle qui correspond : l'ordre des lignes compte.
+
+Après toute modification de ce fichier :
+
+```bash
+sudo apachectl configtest        # doit répondre « Syntax OK »
+sudo launchctl kickstart -k system/com.saintex.apache
+```
+
+**Vérifier que tout est en ordre**
+
+```bash
+# Certificat présenté par le serveur (notAfter doit être dans le futur)
+echo | openssl s_client -connect saintex.myddns.me:443 -servername saintex.myddns.me 2>/dev/null | openssl x509 -noout -dates
+
+# Certificat sur le disque (peut être plus récent que celui servi)
+sudo openssl x509 -in /etc/letsencrypt/live/saintex.myddns.me/fullchain.pem -noout -dates
+
+# Certbot fonctionne-t-il ? Le daemon est-il sain ?
+/Users/francois/certbot-env/bin/certbot --version
+sudo launchctl print system/com.saintex.certbot-renew | grep -E "state|last exit|runs"
+```
+
+Si le certificat sur le disque est récent mais que le serveur en présente un ancien, Apache ne l'a
+pas rechargé : `sudo launchctl kickstart -k system/com.saintex.apache`.
+
+**Renouveler à la main**
+
+```bash
+sudo /Users/francois/certbot-env/bin/certbot renew --deploy-hook "launchctl kickstart -k system/com.saintex.apache"
+```
+
+Utiliser ce hook-là : `apachectl graceful` ne rechargeait pas le daemon Apache personnalisé
+(constaté le 15/12/2026 : le nouveau certificat était sur le disque mais l'ancien restait servi).
+
+**Tester la validation sans attendre**
+
+```bash
+sudo mkdir -p /Library/WebServer/Documents/.well-known/acme-challenge
+echo ok | sudo tee /Library/WebServer/Documents/.well-known/acme-challenge/test.txt
+curl -ik https://localhost/.well-known/acme-challenge/test.txt   # attendu : 200 et « ok », pas « Server: gunicorn »
+sudo rm /Library/WebServer/Documents/.well-known/acme-challenge/test.txt
+```
+
+**Modifier le `.plist` du daemon**
+
+Toujours décharger avant de recharger, sinon `bootstrap` échoue avec « 5: Input/output error » :
+
+```bash
+sudo launchctl bootout system/com.saintex.certbot-renew
+sudo nano /Library/LaunchDaemons/com.saintex.certbot-renew.plist
+plutil -lint /Library/LaunchDaemons/com.saintex.certbot-renew.plist   # doit répondre « OK »
+sudo launchctl bootstrap system /Library/LaunchDaemons/com.saintex.certbot-renew.plist
+```
+
+⚠️ Dans un `StartCalendarInterval`, un champ absent signifie « tous » : un bloc avec seulement
+`Hour` lancerait le daemon **chaque minute** de cette heure. Toujours donner `Hour` **et** `Minute`.
+
+**Incident du 15/12/2026 (certificat expiré, renouvellement en échec depuis environ un mois)**
+
+Trois causes cumulées, à connaître si le problème revient :
+
+1. Certbot ne démarrait plus : le module `cryptography` de `certbot-env` cherchait
+   `/usr/local/opt/openssl@3/lib/libssl.3.dylib` (fourni par Homebrew), disparu après une mise à jour.
+   Réparation : reconstruire `cryptography` avec son propre OpenSSL, sans passer par Homebrew :
+
+   ```bash
+   /Users/francois/certbot-env/bin/pip install --upgrade --force-reinstall --no-deps --only-binary=cryptography cryptography
+   ```
+
+   Ce Mac est sur une configuration non supportée par Homebrew (Tier 3) : éviter
+   `brew autoremove` et les mises à jour en bloc ici, et ne pas faire dépendre Certbot de paquets Homebrew.
+2. Apache relayait aussi `/.well-known/acme-challenge/` vers Gunicorn (voir la règle ci-dessus).
+3. Le `.plist` lançait le daemon chaque minute à 3 h et à 15 h (champ `Minute` manquant).
+
+Si le renouvellement échoue pour une raison **réseau** (et non pour l'une de celles-ci), vérifier
+dans cet ordre : le nom `saintex.myddns.me` résout-il vers l'IP publique actuelle
+(`dig +short saintex.myddns.me` comparé à `curl ifconfig.me`) ? le nom est-il toujours actif chez
+No-IP (nom gratuit : No-IP envoie chaque mois un e-mail de confirmation, auquel il faut répondre
+pour que le nom reste actif — sans réponse, le nom est désactivé et le renouvellement du
+certificat échoue) ?
+le port 80 est-il toujours redirigé par la LiveBox ?
+
+**À mettre en place** : une alerte d'expiration du certificat (Uptime Kuma, UptimeRobot ou
+équivalent), qui prévienne bien avant l'échéance. Le renouvellement automatique avait échoué
+sans que rien ne le signale.
+
 ## Aide-mémoire — commandes de vérification
 
 ```bash
@@ -200,9 +307,11 @@ curl -vk https://localhost/
 - Domaine : `saintex.myddns.me` (No-IP, DynDNS activé sur la LiveBox, ports
   80/443 redirigés vers l'IP fixe du Mac)
 - Certificat Let's Encrypt : renouvellement automatique via
-  `/Library/LaunchDaemons/com.saintex.certbot-renew.plist` (2×/jour,
-  `--deploy-hook "apachectl graceful"`)
-- Apache : reverse proxy HTTPS → `127.0.0.1:8000`, daemon perso
+  `/Library/LaunchDaemons/com.saintex.certbot-renew.plist` (2×/jour, à 3 h 17 et 15 h 17,
+  `--deploy-hook "launchctl kickstart -k system/com.saintex.apache"`) — voir la section
+  « Certificat Let's Encrypt » ci-dessus pour le fonctionnement et le dépannage
+- Apache : reverse proxy HTTPS → `127.0.0.1:8000` (sauf `/.well-known/acme-challenge/`, servi par
+  Apache lui-même pour Let's Encrypt), daemon perso
   `/Library/LaunchDaemons/com.saintex.apache.plist` (le daemon Apple natif
   est bloqué par SIP sur cette machine)
 - Gunicorn : `/Library/LaunchDaemons/com.saintex.gunicorn.plist`, tourne
