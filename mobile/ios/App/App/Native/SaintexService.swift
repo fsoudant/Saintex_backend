@@ -62,7 +62,7 @@ final class SaintexService: NSObject, CLLocationManagerDelegate {
     /// le gestionnaire de localisation et son délégué doivent exister dès le
     /// lancement pour recevoir les positions.
     func demarrer() {
-        store.journal("— Démarrage du module natif (état appli : \(etatApplication()))")
+        store.journal("— Démarrage du module natif (état appli : \(etatApplication()), démo mémorisée : \(store.demo ? "oui" : "non"))")
         dernierJetonConnu = store.apiToken
         derniereCommandeDemo = store.commandeDemo  // une ancienne commande n'est pas rejouée au lancement
         simulationEnCours = store.demo && store.demoSimulation != nil
@@ -835,6 +835,10 @@ final class SaintexService: NSObject, CLLocationManagerDelegate {
             resume += " : cache inchangé v\(version)"
         }
         resume += ", \(reponse.rapportsRecus.count) rapport(s) acquitté(s), \(store.rapportsEnAttente.count) en attente"
+        // État du mode démonstration tel que renvoyé par le serveur (« absent » = clé non envoyée,
+        // par exemple par un serveur plus ancien) : permet de diagnostiquer sans requête SQL.
+        let etatDemo = reponse.demo.map { $0 ? "oui" : "non" } ?? "absent de la réponse"
+        resume += ", démo : \(etatDemo)"
         store.journal(resume)
         publierDemo()
 
