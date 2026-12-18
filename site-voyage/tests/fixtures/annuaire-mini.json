@@ -1,0 +1,31 @@
+{
+ "format": 1,
+ "source": "jeu de test",
+ "pays": [
+  ["FRA", "FR", "France", "France", []],
+  ["COL", "CO", "Colombie", "Colombia", []],
+  ["CHL", "CL", "Chili", "Chile", []],
+  ["DOM", "DO", "République dominicaine", "Dominican Republic", []],
+  ["SGP", "SG", "Singapour", "Singapore", []],
+  ["FJI", "FJ", "Fidji", "Fiji", []],
+  ["USA", "US", "États-Unis", "United States of America", ["USA", "US"]],
+  ["GBR", "GB", "Royaume-Uni", "United Kingdom", ["UK", "Angleterre", "England"]]
+ ],
+ "lieux": [
+  ["Paris", "Paris", "Paris", "FRA", "Île-de-France", 48.87, 2.33, 9904000, 1],
+  ["Paris", "Paris", "Paris", "USA", "Texas", 33.66, -95.55, 25171, 0],
+  ["Bogota", "Bogotá", "Bogota", "COL", "Bogota", 4.6, -74.08, 7772000, 1],
+  ["Medellín", "Medellín", "Medellin", "COL", "Antioquia", 6.25, -75.57, 3297000, 0],
+  ["Cali", "Cali", "Cali", "COL", "Valle del Cauca", 3.45, -76.53, 2254000, 0],
+  ["Santiago", "Santiago", "Santiago", "CHL", "Región Metropolitana", -33.45, -70.67, 5720000, 1],
+  ["Santiago de los Caballeros", "Santiago de los Caballeros", "Santiago", "DOM", "Santiago", 19.45, -70.69, 1550753, 0],
+  ["Singapour", "Singapore", "Singapore", "SGP", "", 1.29, 103.85, 5183700, 1],
+  ["Suva", "Suva", "Suva", "FJI", "Central", -18.14, 178.44, 175399, 1],
+  ["Lautoka", "Lautoka", "Lautoka", "FJI", "Western", -17.62, 177.45, 71573, 0],
+  ["Nadi", "Nadi", "Nadi", "FJI", "Western", -17.8, 177.42, 42284, 0],
+  ["Londres", "London", "London", "GBR", "Westminster", 51.51, -0.12, 8567000, 1],
+  ["Houston", "Houston", "Houston", "USA", "Texas", 29.76, -95.37, 4459000, 0],
+  ["Dallas", "Dallas", "Dallas", "USA", "Texas", 32.78, -96.8, 2550000, 0],
+  ["Rouen", "Rouen", "Rouen", "FRA", "Haute-Normandie", 49.44, 1.1, 532559, 0]
+ ]
+}
