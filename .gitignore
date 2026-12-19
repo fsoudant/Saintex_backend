@@ -16,3 +16,4 @@ graphify-out/
 
 restore_list_business.txt
 restore_list_clients.txt
+logs/.gunicorn.log.swp
